@@ -4,6 +4,7 @@
 #include "camera_mgr.h"
 #include "motion.h"
 #include "telegram.h"
+#include "stream_server.h"
 
 
 // put function declarations here:
@@ -31,6 +32,9 @@ void setup() {
     Serial.printf("Camera capture successful: %dx%d\n", fb->width, fb->height);
     esp_camera_fb_return(fb);
   }
+  Serial.println("Starting stream server...");
+  startStreamServer();
+  Serial.println("Stream server started. Access the stream at http://<ESP32_IP_ADDRESS>/stream");
 }
 
 void loop() {
@@ -44,54 +48,93 @@ void loop() {
     lastCheck = millis();
   }
 
+  // static uint32_t lastMotionCheck = 0;
+  // if (millis() - lastMotionCheck > 1000) {
+  //   camera_fb_t *fb = esp_camera_fb_get();
+  //   if (!fb) {
+  //     Serial.println("Camera capture failed");
+  //   } else {
+  //     float changedPercent = 0.0f;
+  //     bool motionDetected = detectMotion(fb, changedPercent);
+  //     static uint32_t lastSendTime = 0;
+
+  //     if (motionDetected && (millis() - lastSendTime >= SEND_COOLDOWN_MS) && (WiFi.status() == WL_CONNECTED)) {
+  //       Serial.printf("Motion detected! Changed Percent: %.2f%%\n", changedPercent);
+
+  //       esp_camera_fb_return(fb);
+  //       fb = nullptr;
+
+  //       // esp_camera_deinit();
+  //       if (initCamera(PIXFORMAT_RGB565, FRAMESIZE_SVGA)) {
+  //         camera_fb_t *hdFb = esp_camera_fb_get();
+  //         if (hdFb) {
+  //           if (SendPhotoToTelegram(hdFb)) {
+  //             lastSendTime = millis();
+  //           } else {
+  //             Serial.println("Send failed! Will retry on next motion.");
+  //           }
+  //           esp_camera_fb_return(hdFb);
+  //         } else {
+  //           Serial.println("HD capture failed!");
+  //         }
+  //         // esp_camera_deinit();
+  //       } else {
+  //         Serial.println("Failed to switch camera to HD JPEG mode!");
+  //       }
+
+  //       if (!initCamera(PIXFORMAT_GRAYSCALE, FRAMESIZE_QQVGA)) {
+  //         Serial.println("Failed to restore camera to GRAYSCALE mode!");
+  //       }
+  //     } else {
+  //       if (!motionDetected) {
+  //         Serial.printf("No motion detected. Changed Percent: %.2f%%\n", changedPercent);
+  //         Serial.println(fb->buf[500]);
+  //       }
+  //       esp_camera_fb_return(fb);
+  //     }
+  //   }
+  //   lastMotionCheck = millis();
+  // }
+
+
   static uint32_t lastMotionCheck = 0;
-  if (millis() - lastMotionCheck > 1000) {
-    camera_fb_t *fb = esp_camera_fb_get();
-    if (!fb) {
-      Serial.println("Camera capture failed");
-    } else {
-      float changedPercent = 0.0f;
-      bool motionDetected = detectMotion(fb, changedPercent);
-      static uint32_t lastSendTime = 0;
-
-      if (motionDetected && (millis() - lastSendTime >= SEND_COOLDOWN_MS) && (WiFi.status() == WL_CONNECTED)) {
-        Serial.printf("Motion detected! Changed Percent: %.2f%%\n", changedPercent);
-
-        esp_camera_fb_return(fb);
-        fb = nullptr;
-
-        esp_camera_deinit();
-        if (initCamera(PIXFORMAT_RGB565, FRAMESIZE_SVGA)) {
-          camera_fb_t *hdFb = esp_camera_fb_get();
-          if (hdFb) {
-            if (SendPhotoToTelegram(hdFb)) {
-              lastSendTime = millis();
-            } else {
-              Serial.println("Send failed! Will retry on next motion.");
-            }
-            esp_camera_fb_return(hdFb);
-          } else {
-            Serial.println("HD capture failed!");
-          }
-          esp_camera_deinit();
-        } else {
-          Serial.println("Failed to switch camera to HD JPEG mode!");
-        }
-
-        if (!initCamera(PIXFORMAT_GRAYSCALE, FRAMESIZE_QQVGA)) {
-          Serial.println("Failed to restore camera to GRAYSCALE mode!");
-        }
+  static uint32_t lastSendTime = 0;
+  if (millis() - lastMotionCheck > 500) {
+    uint8_t* pendingJpg = nullptr;
+    size_t pendingLen = 0;
+    if (cameraMutex && xSemaphoreTake(cameraMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+      camera_fb_t *fb = esp_camera_fb_get();
+      
+      if (!fb) {
+        Serial.println("Camera capture failed");
       } else {
-        if (!motionDetected) {
+        float changedPercent = 0.0f;
+        bool motionDetected = detectMotion(fb, changedPercent);
+        if (motionDetected && (millis() - lastSendTime >= SEND_COOLDOWN_MS) && (WiFi.status() == WL_CONNECTED)) {
+          Serial.printf("Motion detected! Changed Percent: %.2f%%\n", changedPercent);
+          if (!frame2jpg(fb, 85, &pendingJpg, &pendingLen)) {
+            Serial.println("frame2jpg failed!");
+            if (pendingJpg) { free(pendingJpg); pendingJpg = nullptr; }
+          }
+        } else if (!motionDetected) {
           Serial.printf("No motion detected. Changed Percent: %.2f%%\n", changedPercent);
-          Serial.println(fb->buf[500]);
         }
+
         esp_camera_fb_return(fb);
       }
+      xSemaphoreGive(cameraMutex);
     }
     lastMotionCheck = millis();
+    if(pendingJpg != nullptr) {
+      if(SendJpegToTelegram(pendingJpg, pendingLen)) {
+        Serial.println("JPEG sent successfully!");
+        lastSendTime = millis();
+      } else {
+        Serial.println("Failed to send JPEG!");
+      }
+      free(pendingJpg);
+    }
   }
-
 }
 
 // put function definitions here:

@@ -3,7 +3,10 @@
 #include "esp_camera.h"
 #include "camera_pins.h"
 
-bool initCamera(pixformat_t format = PIXFORMAT_GRAYSCALE, framesize_t size = FRAMESIZE_QQVGA) {
+inline SemaphoreHandle_t cameraMutex = nullptr;
+
+bool initCamera(pixformat_t format = PIXFORMAT_RGB565, framesize_t size = FRAMESIZE_QVGA) {
+    if (cameraMutex == nullptr) cameraMutex = xSemaphoreCreateMutex();
     camera_config_t config {};
     config.ledc_channel = LEDC_CHANNEL_0;
     config.ledc_timer = LEDC_TIMER_0;

@@ -12,7 +12,7 @@ constexpr const char* TG_HOST = HOST;
 constexpr const char* TG_CHAT_ID = CHAT_ID;
 constexpr uint16_t TG_PORT = 443;
 
-constexpr int MOTION_PIXEL_DIFF_THRESHOLD = 15;
+constexpr int MOTION_PIXEL_DIFF_THRESHOLD = 20;
 constexpr float  MOTION_MIN_CHANGED_PERCENT = 5.0f;
 
 constexpr uint32_t SEND_COOLDOWN_MS = 15000;

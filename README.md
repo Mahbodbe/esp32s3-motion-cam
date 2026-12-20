@@ -1,7 +1,7 @@
-# ESP32-S3 Motion Camera → Telegram (No SD Card Required)
+# ESP32-S3 Motion Camera → Live Stream & Telegram (No SD Card Required)
 
-A lightweight, modular **ESP32-S3 N16R8 (WROOM CAM)** motion-detection camera built with **PlatformIO + Arduino**.
-It detects motion in **8 MB Octal PSRAM** using fast `160×120` grayscale frame differencing, then switches to **color `800×600` (`SVGA`) RGB565** capture, encodes to JPEG via `frame2jpg`, and sends the alert directly to **Telegram** over HTTPS (`multipart/form-data`) — no SD card needed.
+A lightweight, modular **ESP32-S3 N16R8 (WROOM CAM)** security camera built with **PlatformIO + Arduino**.
+It runs a **live local MJPEG video stream** (`http://<ESP32_IP>/`) alongside **real-time motion detection** and **Telegram HTTPS photo alerts** — all in **8 MB Octal PSRAM** with no SD card required.
 
 ## Hardware & Sensor Note
 - **Board:** ESP32-S3-WROOM `N16R8` (16 MB Flash, 8 MB OPI PSRAM)
@@ -10,10 +10,10 @@ It detects motion in **8 MB Octal PSRAM** using fast `160×120` grayscale frame 
 ![ESP32-S3 WROOM N16R8 with GC2145 (RHYX M21-45) Camera](docs/hardware.jpg)
 
 ## Features
-- **Zero SD Card:** Uses `8 MB OPI PSRAM` (`CAMERA_FB_IN_PSRAM`) for frame buffers and motion baseline.
-- **Fast Motion Detection (`include/motion.h`):** Pixel-by-pixel grayscale diff with configurable threshold (`MOTION_PIXEL_DIFF_THRESHOLD`) and changed-area percentage (`MOTION_MIN_CHANGED_PERCENT`).
-- **Color SVGA (`800×600`) Capture on Motion:** Switches sensor mode on trigger, captures a color frame, encodes to JPEG, and restores grayscale monitoring.
-- **Chunked HTTPS Upload (`include/telegram.h`):** Streams JPEG bytes in `1024`-byte chunks over `WiFiClientSecure` with 3× retry, response verification, and cooldown (`SEND_COOLDOWN_MS`).
+- **Live Local Video Stream (`include/stream_server.h`):** Built-in `esp_http_server` serving `multipart/x-mixed-replace` MJPEG video at `http://<ESP32_IP>/` and `/stream` on your local Wi-Fi.
+- **Zero `deinit` Unified Mode:** Fixed `PIXFORMAT_RGB565` (`320×240` `QVGA`) shared safely across the stream server and motion detector using a **FreeRTOS Mutex (`cameraMutex`)**.
+- **Fast Motion Detection (`include/motion.h`):** 4× subsampled green-channel luminance differencing with **Big-Endian → Little-Endian byte-swap** for `RGB565` (`GC2145`).
+- **Non-Blocking Telegram Upload (`include/telegram.h`):** Encodes JPEG inside the Mutex, **releases the camera lock immediately**, and uploads chunked `1024`-byte HTTPS `multipart/form-data` with 3× retry, response verification, and cooldown (`SEND_COOLDOWN_MS`) so the live stream never freezes during uploads.
 - **Optional Cloudflare Worker Relay:** Works behind restricted networks by pointing `HOST` to a 5-line Cloudflare Worker.
 
 ## Sample Output
@@ -35,11 +35,12 @@ esp32s3-motion-cam/
 │   ├── config.h              # Motion thresholds, timeouts, cooldown
 │   ├── config_tg.example.h   # Template for Wi-Fi & Telegram credentials
 │   ├── camera_pins.h         # Freenove ESP32-S3 WROOM CAM pinout
-│   ├── camera_mgr.h          # Camera init, PSRAM config & sensor warm-up
-│   ├── motion.h              # Grayscale frame-differencing detector
+│   ├── camera_mgr.h          # Camera init, PSRAM config, Mutex & warm-up
+│   ├── motion.h              # Byte-swapped RGB565 frame-differencing detector
+│   ├── stream_server.h       # Local MJPEG HTTP server (/ and /stream)
 │   └── telegram.h            # Chunked HTTPS multipart/form-data uploader
 ├── src/
-│   └── main.cpp              # Non-blocking Wi-Fi & motion loop
+│   └── main.cpp              # Non-blocking Wi-Fi, stream & motion loop
 └── platformio.ini            # 16MB Flash + qio_opi PSRAM configuration
 ```
 
@@ -47,3 +48,4 @@ esp32s3-motion-cam/
 1. Copy `include/config_tg.example.h` to `include/config_tg.h` and fill in your Wi-Fi and Telegram Bot credentials (`include/config_tg.h` is git-ignored).
 2. Open the folder in **VS Code + PlatformIO** and run **Build & Upload**.
 3. Open **Serial Monitor** at `115200` baud to view PSRAM, sensor PID (`0x2145`), Wi-Fi IP, motion %, and Telegram responses.
+4. Open `http://<ESP32_IP>/` in your browser (same Wi-Fi) to watch the live camera feed.
