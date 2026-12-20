@@ -18,6 +18,9 @@ It runs a **live local MJPEG video stream** (`http://<ESP32_IP>/`) alongside **r
 
 ## Sample Output
 
+### Live MJPEG Stream + Motion Alerts Demo (4× Speed)
+![Live MJPEG stream and simultaneous Telegram motion alerts demo](docs/demo.gif)
+
 ### Captured Color Alert (`800×600` SVGA via Telegram)
 ![Sample 800x600 color photo captured on motion](docs/sample-capture.jpg)
 
