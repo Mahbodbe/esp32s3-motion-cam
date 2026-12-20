@@ -61,7 +61,7 @@ void loop() {
         fb = nullptr;
 
         esp_camera_deinit();
-        if (initCamera(PIXFORMAT_RGB565, FRAMESIZE_QVGA)) {
+        if (initCamera(PIXFORMAT_RGB565, FRAMESIZE_SVGA)) {
           camera_fb_t *hdFb = esp_camera_fb_get();
           if (hdFb) {
             if (SendPhotoToTelegram(hdFb)) {

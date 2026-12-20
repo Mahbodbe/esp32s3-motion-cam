@@ -20,7 +20,7 @@ bool SendPhotoToTelegram(camera_fb_t* fb) {
         jpgBuf = fb->buf;
         jpgLen = fb->len;
     } else {
-        if (!frame2jpg(fb, 80, &jpgBuf, &jpgLen) || !jpgBuf || jpgLen == 0) {
+        if (!frame2jpg(fb, 90, &jpgBuf, &jpgLen) || !jpgBuf || jpgLen == 0) {
             Serial.println("Failed to convert frame to JPEG");
             if (jpgBuf) free(jpgBuf);
             return false;

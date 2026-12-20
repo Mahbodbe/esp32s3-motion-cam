@@ -37,8 +37,8 @@ bool initCamera(pixformat_t format = PIXFORMAT_GRAYSCALE, framesize_t size = FRA
         Serial.printf("Camera init failed with error 0x%x\n", err);
         return false;
     }
-
     sensor_t *s = esp_camera_sensor_get();
+    Serial.printf("Sensor PID: 0x%x\n", s->id.PID);
     s->set_exposure_ctrl(s, 1);
     s->set_gain_ctrl(s, 1);
     s->set_whitebal(s, 1);
