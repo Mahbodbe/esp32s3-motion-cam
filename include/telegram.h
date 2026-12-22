@@ -2,9 +2,17 @@
 
 #include <Arduino.h>
 #include "esp_camera.h"
+#include "WiFi.h"
 #include <WiFiClientSecure.h>
 #include "img_converters.h"
 #include "config.h"
+
+struct TelegramJob { 
+    uint8_t* jpgBuf; 
+    size_t jpgLen; 
+};
+
+inline QueueHandle_t tgQueue = nullptr;
 
 /*
 // --- Old SendPhotoToTelegram (kept commented per request) ---
@@ -253,4 +261,18 @@ bool SendPhotoToTelegram(camera_fb_t* fb) {
     bool ok = SendJpegToTelegram(jpgBuf, jpgLen);
     free(jpgBuf);
     return ok;
+}
+
+void telegramTask(void* param) {
+    TelegramJob job;
+    while (true) {
+        if (xQueueReceive(tgQueue, &job, portMAX_DELAY) == pdTRUE) {
+            if (job.jpgBuf && job.jpgLen > 0) {
+                SendJpegToTelegram(job.jpgBuf, job.jpgLen);
+            }
+            if (job.jpgBuf) {
+                free(job.jpgBuf);
+            }
+        }
+    }
 }

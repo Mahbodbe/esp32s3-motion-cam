@@ -32,6 +32,10 @@ void setup() {
     Serial.printf("Camera capture successful: %dx%d\n", fb->width, fb->height);
     esp_camera_fb_return(fb);
   }
+
+  tgQueue = xQueueCreate(1, sizeof(TelegramJob));
+  xTaskCreatePinnedToCore(telegramTask, "tgTask", 8192, nullptr, 1, nullptr, 0);
+
   Serial.println("Starting stream server...");
   startStreamServer();
   Serial.println("Stream server started. Access the stream at http://<ESP32_IP_ADDRESS>/stream");
@@ -125,13 +129,20 @@ void loop() {
       xSemaphoreGive(cameraMutex);
     }
     lastMotionCheck = millis();
+    // if(pendingJpg != nullptr) {
+    //   if(SendJpegToTelegram(pendingJpg, pendingLen)) {
+    //     Serial.println("JPEG sent successfully!");
+    //     lastSendTime = millis();
+    //   } else {
+    //     Serial.println("Failed to send JPEG!");
+    //   }
+    //   free(pendingJpg);
+    // }
     if(pendingJpg != nullptr) {
-      if(SendJpegToTelegram(pendingJpg, pendingLen)) {
-        Serial.println("JPEG sent successfully!");
-        lastSendTime = millis();
-      } else {
-        Serial.println("Failed to send JPEG!");
-      }
+    TelegramJob job = { pendingJpg, pendingLen };
+    if (tgQueue && xQueueSend(tgQueue, &job, 0) == pdTRUE) 
+      lastSendTime = millis();
+    else
       free(pendingJpg);
     }
   }
