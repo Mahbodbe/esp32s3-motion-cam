@@ -114,7 +114,7 @@ void loop() {
       } else {
         float changedPercent = 0.0f;
         bool motionDetected = detectMotion(fb, changedPercent);
-        if (motionDetected && (millis() - lastSendTime >= SEND_COOLDOWN_MS) && (WiFi.status() == WL_CONNECTED)) {
+        if (systemArmed && motionDetected && (millis() - lastSendTime >= SEND_COOLDOWN_MS) && (WiFi.status() == WL_CONNECTED)) {
           Serial.printf("Motion detected! Changed Percent: %.2f%%\n", changedPercent);
           if (!frame2jpg(fb, 85, &pendingJpg, &pendingLen)) {
             Serial.println("frame2jpg failed!");
