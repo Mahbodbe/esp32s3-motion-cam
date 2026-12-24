@@ -14,6 +14,7 @@ struct TelegramJob {
 
 inline QueueHandle_t tgQueue = nullptr;
 inline volatile bool systemArmed = true;
+inline volatile int tgCmdAction = 0; // 1 = /arm, -1 = /disarm
 static long lastUpdateId = 0;
 
 /*
@@ -377,10 +378,12 @@ void pollTelegramCommands() {
 
     if (response.indexOf("\"/arm\"") != -1) {
         systemArmed = true;
+        tgCmdAction = 1;
         sendTextToTelegram("System ARMED ✅");
     }
     else if (response.indexOf("\"/disarm\"") != -1) {
         systemArmed = false;
+        tgCmdAction = -1;
         sendTextToTelegram("System DISARMED ❌");
     }
     if (response.indexOf("\"/photo\"") != -1) {
